@@ -155,6 +155,27 @@ These options can be set to `false`, `'parse'` and `'transform'`. When using `'t
 
 Once these features become stable (when the proposals are accepted as part of ECMAScript), they will be parsed by default and thus `'parse'` will behave like `false`.
 
+- `bufferBoundaries` - [Buffer boundary assertions](https://github.com/tc39/proposal-regexp-buffer-boundaries) `\A` (start of input), `\z` (end of input) and `\Z` (end of input, optionally before a single trailing line terminator). They are only assertions when using the `u` or `v` flag.
+
+  ```js
+  rewritePattern('\\Afoo\\z', 'u', {
+    bufferBoundaries: 'transform'
+  });
+  // → '^foo$'
+
+  rewritePattern('foo\\Z', 'u', {
+    bufferBoundaries: 'transform'
+  });
+  // → 'foo(?=(?:\\r\\n|[\\n\\r\\u2028\\u2029])?$)'
+
+  rewritePattern('\\Afoo\\z', 'um', {
+    bufferBoundaries: 'transform'
+  });
+  // → '(?<![^])foo(?![^])'
+  ```
+
+  With the `m` flag (or an `m` modifier that is kept in the output), `^` and `$` also match around line terminators, so lookarounds are used instead; the one for `\A` is a lookbehind assertion. When `modifiers: 'transform'` removes the `m` flag or an `m` modifier, `^` and `$` are used. When `unicodeFlag` is set to `'transform'`, these assertions are always transformed (even with `bufferBoundaries: 'parse'`), because without the `u` flag `\A`, `\z` and `\Z` are identity escapes.
+
 #### Miscellaneous options
 
 - `onNamedGroup`

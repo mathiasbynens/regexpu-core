@@ -16,6 +16,7 @@ const { namedGroupFixtures } = require("./fixtures/named-group.js");
 const { characterClassFixtures } = require("./fixtures/character-class.js");
 const { unicodeSetFixtures } = require("./fixtures/unicode-set.js");
 const { modifiersFixtures } = require("./fixtures/modifiers.js");
+const { bufferBoundariesFixtures } = require("./fixtures/buffer-boundaries.js");
 
 /** For node 6 compat */
 assert.match || (assert.match = function match(value, regex) { assert.ok(regex.exec(value) !== null, `${value} does not match ${regex.toString()}`) });
@@ -446,3 +447,45 @@ describe('modifiers', () => {
 	}
 });
 
+describe('bufferBoundaries', () => {
+	for (const fixture of bufferBoundariesFixtures) {
+		const {
+			pattern,
+			flags = 'u',
+			expected,
+			options = { bufferBoundaries: 'transform' }
+		} = fixture;
+		const inputRE = `/${pattern}/${flags}`;
+
+		if (fixture.throws) {
+			it(`throws for \`${inputRE}\``, () => {
+				assert.throws(() => {
+					rewritePattern(pattern, flags, options);
+				}, fixture.throws);
+			});
+			continue;
+		}
+
+		it(`rewrites \`${inputRE}\` correctly`, () => {
+			let actualFlags = flags;
+			options.onNewFlags = (newFlags) => {
+				actualFlags = newFlags;
+			};
+			const transpiled = rewritePattern(pattern, flags, options);
+			if (expected !== undefined) {
+				assert.strictEqual(transpiled, expected);
+			}
+			if (fixture.expectedFlags !== undefined) {
+				assert.strictEqual(actualFlags, fixture.expectedFlags);
+			}
+			for (const match of fixture.matches || []) {
+				const transpiledRegex = new RegExp(transpiled, actualFlags);
+				assert.match(match, transpiledRegex);
+			}
+			for (const nonMatch of fixture.nonMatches || []) {
+				const transpiledRegex = new RegExp(transpiled, actualFlags);
+				assert.doesNotMatch(nonMatch, transpiledRegex);
+			}
+		});
+	}
+});

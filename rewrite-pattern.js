@@ -243,6 +243,7 @@ const update = (item, pattern) => {
 		modifiers: true,
 	});
 	switch (tree.type) {
+		case 'anchor':
 		case 'characterClass':
 		case 'group':
 		case 'value':
@@ -735,6 +736,41 @@ const processModifiers = (item, regenerateOptions, groups) => {
 	return item;
 }
 
+// https://tc39.es/proposal-regexp-buffer-boundaries/
+// The anchor kinds produced by regjsparser for `\A`, `\z` and `\Z`.
+const BUFFER_BOUNDARY_KINDS = new Set([
+	'start-buffer',
+	'end-buffer',
+	'end-buffer-optional-newline',
+]);
+
+const processBufferBoundary = (item) => {
+	if (!config.transform.bufferBoundaries) {
+		return;
+	}
+	// Without the `m` flag, `^` and `$` only match at the start and the end
+	// of the input. With it, they also match around line terminators, so
+	// "no character before/after" lookarounds are used instead.
+	// What matters is the mode of the output pattern at this point: when the
+	// modifiers are transformed, the modifier groups are gone and only the
+	// output `m` flag is left.
+	const multiline = config.transform.modifiers ? config.outputMultiline : config.isMultilineMode;
+	const endOfInput = multiline ? '(?![^])' : '$';
+	switch (item.kind) {
+		case 'start-buffer':
+			update(item, multiline ? '(?<![^])' : '^');
+			break;
+		case 'end-buffer':
+			update(item, endOfInput);
+			break;
+		case 'end-buffer-optional-newline':
+			// Like `\z`, but also before a single trailing line terminator,
+			// where <CR><LF> counts as one.
+			update(item, `(?=(?:\\r\\n|${ NEWLINE_SET.toString() })?${ endOfInput })`);
+			break;
+	}
+};
+
 const processTerm = (item, regenerateOptions, groups) => {
 	switch (item.type) {
 		case 'dot':
@@ -894,6 +930,10 @@ const processTerm = (item, regenerateOptions, groups) => {
 			}
 			break;
 		case 'anchor':
+			if (BUFFER_BOUNDARY_KINDS.has(item.kind)) {
+				processBufferBoundary(item);
+				break;
+			}
 			if (config.modifiersData.m && config.transform.modifiers) {
 				if (item.kind == 'start') {
 					update(item, `(?:^|(?<=${NEWLINE_SET.toString()}))`);
@@ -928,6 +968,7 @@ const config = {
 		'unicodePropertyEscapes': false,
 		'namedGroups': false,
 		'modifiers': false,
+		'bufferBoundaries': false,
 	},
 	'modifiersData': {
 		'i': undefined,
@@ -936,6 +977,8 @@ const config = {
 	},
 	// Whether the output regex has the `i` flag.
 	'outputIgnoreCase': false,
+	// Whether the output regex has the `m` flag.
+	'outputMultiline': false,
 	get useUnicodeFlag() {
 		return (this.flags.unicode || this.flags.unicodeSets) && !this.transform.unicodeFlag;
 	},
@@ -944,6 +987,9 @@ const config = {
 	},
 	get isIgnoreCaseMode() {
 		return (this.modifiersData.i !== undefined ? this.modifiersData.i : this.flags.ignoreCase);
+	},
+	get isMultilineMode() {
+		return (this.modifiersData.m !== undefined ? this.modifiersData.m : this.flags.multiline);
 	}
 };
 
@@ -964,6 +1010,7 @@ const validateOptions = (options) => {
 				break;
 			// todo: remove modifiers: 'parse' in regexpu-core v7
 			case 'modifiers':
+			case 'bufferBoundaries':
 				if (value != null && value !== false && value !== 'parse' && value !== 'transform') {
 					throw new Error(`.${key} must be false (default), 'parse' or 'transform'.`);
 				}
@@ -1008,6 +1055,8 @@ const rewritePattern = (pattern, flags, options) => {
 	config.modifiersData.m = undefined;
 
 	const regjsparserFeatures = {
+		'bufferBoundaries': Boolean(options && options.bufferBoundaries),
+
 		// Enable every stable RegExp feature by default
 		'modifiers': true,
 		'unicodePropertyEscape': true,
@@ -1015,6 +1064,12 @@ const rewritePattern = (pattern, flags, options) => {
 		'namedGroups': true,
 		'lookbehind': true,
 	};
+
+	// `\A`, `\z` and `\Z` are only assertions with the `u` or `v` flag, so
+	// they must also be transformed whenever the `u` flag is transformed away.
+	config.transform.bufferBoundaries = regjsparserFeatures.bufferBoundaries && (
+		transform(options, 'bufferBoundaries') || config.transform.unicodeFlag
+	);
 
 	const regenerateOptions = {
 		'hasUnicodeFlag': config.useUnicodeFlag,
@@ -1069,6 +1124,8 @@ const rewritePattern = (pattern, flags, options) => {
 	// The `i` flag is removed from the output when the top-level case
 	// sensitivity is handled by the transform (see `onNewFlags` below).
 	config.outputIgnoreCase = config.flags.ignoreCase && !config.modifiersData.i;
+	// Likewise for the `m` flag.
+	config.outputMultiline = config.flags.multiline && !config.modifiersData.m;
 
 	// Note: `processTerm` mutates `tree` and `groups`.
 	processTerm(tree, regenerateOptions, groups);
