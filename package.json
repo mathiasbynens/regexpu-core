@@ -57,7 +57,7 @@
 	"dependencies": {
 		"regenerate": "^1.5.0",
 		"regenerate-unicode-properties": "^10.3.0",
-		"regjsgen": "^0.8.0",
+		"regjsgen": "^0.9.0",
 		"regjsparser": "^1.0.1",
 		"unicode-match-property-ecmascript": "^2.0.0",
 		"unicode-match-property-value-ecmascript": "^2.2.1"
