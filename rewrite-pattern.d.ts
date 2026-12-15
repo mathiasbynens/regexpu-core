@@ -7,6 +7,7 @@ declare module "regexpu-core" {
     namedGroups?: "transform" | false;
     onNamedGroup?: (name: string, index: number) => void;
     modifiers?: "transform" | false | "parse";
+    bufferBoundaries?: "transform" | false | "parse";
     onNewFlags?: (flags: string) => void;
   };
   export default function rewritePattern(

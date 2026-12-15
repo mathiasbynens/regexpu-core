@@ -19,7 +19,7 @@ describe('rewritePattern', () => {
 	});
 
 	test('rejects invalid options', () => {
-		// Only `modifiers` can be `'parse'`.
+		// Only `modifiers` and `bufferBoundaries` can be `'parse'`.
 		expect(rewritePattern).type.not.toBeCallableWith('a', 'u', { unicodeFlag: 'parse' });
 		expect(rewritePattern).type.not.toBeCallableWith('a', 'u', { unknownOption: 'transform' });
 		// The callbacks receive a string.
@@ -36,6 +36,7 @@ describe('RegexpuOptions', () => {
 			unicodePropertyEscapes: 'transform',
 			namedGroups: 'transform',
 			modifiers: 'parse',
+			bufferBoundaries: 'parse',
 			onNamedGroup(name: string, index: number) {},
 			onNewFlags(flags: string) {},
 		} as const);
