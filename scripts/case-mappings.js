@@ -159,13 +159,6 @@ for (const [from, to] of simpleMappings) {
 // `i` and `u` flags set. In addition to the above, this includes all mappings
 // for astral code points.
 const filteredMappings = new Map();
-// The BMP mapping is used when we expand case folds wrapped in the (?:i) modifiers,
-// we have to further expand case folds that ES5 engines might already support,
-// because the output regex may not have the `i` flag set. For example,
-// /\u212A/ui can be transformed to /[K\u212A]/i
-// while /(?i:\u212A)a/u must be transformed to /[Kk\u212A]a/u, where we have
-// to manually expand 'K' into 'Kk'.
-const filteredBMPMappings = new Map();
 for (const [from, to] of oneWayMappings) {
 	// Case folding is applied to both the pattern and the string being matched.
 	// Because of that e.g. `/[A-Z]/iu` matches U+017F and U+212A, just like
@@ -193,8 +186,6 @@ for (const [from, to] of oneWayMappings) {
 		// https://mths.be/es6#sec-runtime-semantics-canonicalize-abstract-operation
 		if (canonicalize(from) !== canonicalize(to)) {
 			extend(filteredMappings, from, to);
-		} else if (from > 0x80 || to > 0x80) {
-			extend(filteredBMPMappings, from, to);
 		}
 		const stringFrom = String.fromCodePoint(from);
 		const stringTo = String.fromCodePoint(to);
@@ -215,8 +206,39 @@ for (const [from, to] of oneWayMappings) {
 }
 
 const iuMappings = flattenMapping(filteredMappings, isES5CasedVariant);
-const iBMPMappings = flattenMapping(filteredBMPMappings);
 
+// The BMP mapping is used when we expand case folds wrapped in the (?:i) modifiers,
+// we have to further expand case folds that ES5 engines might already support,
+// because the output regex may not have the `i` flag set. For example,
+// /\u212A/ui can be transformed to /[K\u212A]/i
+// while /(?i:\u212A)a/u must be transformed to /[Kk\u212A]a/u, where we have
+// to manually expand 'K' into 'Kk'.
+//
+// Code points are case equivalent without the `u` flag when they canonicalize to
+// the same code point, so group them by it and map each one to all the others in
+// its group. Inverting the case foldings is not enough: U+0345, U+0399 and U+1FBE
+// all fold to U+03B9, but they must also map to each other.
+// ASCII code points are skipped since they are only equivalent to each other,
+// which `rewrite-pattern.js` handles without this data.
+const equivalentCodePoints = new Map();
+for (let codePoint = 0x80; codePoint <= 0xFFFF; codePoint++) {
+	const canonicalized = canonicalize(codePoint);
+	if (equivalentCodePoints.has(canonicalized)) {
+		equivalentCodePoints.get(canonicalized).push(codePoint);
+	} else {
+		equivalentCodePoints.set(canonicalized, [codePoint]);
+	}
+}
+const iBMPMappings = new Map();
+for (const codePoints of equivalentCodePoints.values()) {
+	for (const codePoint of codePoints) {
+		for (const equivalent of codePoints) {
+			if (equivalent !== codePoint) {
+				extend(iBMPMappings, codePoint, equivalent);
+			}
+		}
+	}
+}
 
 writeMap('data/i-bmp-mappings.js', iBMPMappings);
 writeMap('data/iu-mappings.js', iuMappings);

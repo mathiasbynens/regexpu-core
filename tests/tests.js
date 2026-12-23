@@ -489,3 +489,16 @@ describe('bufferBoundaries', () => {
 		});
 	}
 });
+
+describe('data/i-bmp-mappings.js', () => {
+	it('maps each code point to all of its case equivalents', () => {
+		const mappings = require('../data/i-bmp-mappings.js');
+		const getClass = (codePoint) => [codePoint].concat(mappings.get(codePoint)).sort((a, b) => a - b);
+		for (const codePoint of mappings.keys()) {
+			const expected = getClass(codePoint);
+			for (const equivalent of expected) {
+				assert.deepStrictEqual(getClass(equivalent), expected);
+			}
+		}
+	});
+});
