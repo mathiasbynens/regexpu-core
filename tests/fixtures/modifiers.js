@@ -37,6 +37,31 @@ const modifiersFixtures = [
 		'expected': '(?:[\\u2C2F\\u2C5F])'
 	},
 	{
+		'pattern': '(?i:\\u0392)',
+		'matches': ['\u0392', '\u03B2', '\u03D0'],
+		'nonMatches': ['B', 'b'],
+		'expected': '(?:[\\u0392\\u03B2\\u03D0])'
+	},
+	{
+		'pattern': '(?i:[\\xB5])',
+		'matches': ['\xB5', '\u039C', '\u03BC'],
+		'nonMatches': ['M', 'm'],
+		'expected': '(?:[\\xB5\\u039C\\u03BC])'
+	},
+	{
+		'pattern': '(?i:\\u0345)',
+		'matches': ['\u0345', '\u0399', '\u03B9', '\u1FBE'],
+		'nonMatches': ['I', 'i'],
+		'expected': '(?:[\\u0345\\u0399\\u03B9\\u1FBE])'
+	},
+	{
+		'pattern': '(?i:\\u0345)',
+		'flags': 'u',
+		'matches': ['\u0345', '\u0399', '\u03B9', '\u1FBE'],
+		'nonMatches': ['I', 'i'],
+		'expected': '(?:[\\u0345\\u0399\\u03B9\\u1FBE])'
+	},
+	{
 		'pattern': '(?i:[a-z])',
 		'flags': 'u',
 		'options':  { unicodeFlag: 'transform', modifiers: 'transform' },
